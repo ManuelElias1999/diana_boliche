@@ -7,7 +7,8 @@ const roles = {
     label: 'Administrador', name: 'Valeria R.', initials: 'VR', title: 'Control total de la noche',
     nav: [
       ['resumen', 'Resumen'], ['comprobantes', 'Comprobantes'], ['eventos', 'Eventos y precios'],
-      ['entradas-mesas', 'Entradas y mesas'], ['inventario', 'Barra e inventario'],
+      ['entradas-mesas', 'Entradas y mesas'], ['empresa', 'Gestión de empresa'], ['presupuesto', 'Presupuesto por noche'],
+      ['empleados', 'Empleados y salarios'], ['gastos', 'Compras y gastos'], ['inventario', 'Inventario y costos'],
       ['relacionadores', 'Relacionadores'], ['usuarios', 'Usuarios'], ['reportes', 'Reportes'], ['qr', 'Configuración QR']
     ]
   },
@@ -72,7 +73,7 @@ function renderAdminSummary() {
   const orders = eventOrders();
   const sales = eventSales();
   const approvedOnline = orders.filter((order) => ['Aprobado', 'Entregado'].includes(order.status)).reduce((sum, order) => sum + order.amount, 0);
-  const salesTotal = sales.reduce((sum, sale) => sum + sale.amount, 0);
+  const salesTotal = sales.reduce((sum, sale) => sum + window.DianaBusiness.cashAmount(sale), 0);
   const pending = orders.filter((order) => order.status === 'Pendiente');
   const lowStock = data.products.filter((product) => product.stock <= product.minStock && product.active);
   const entered = eventEntries().reduce((sum, entry) => sum + entry.bands, 0);
@@ -122,7 +123,7 @@ function renderUsers() {
 
 function renderReports() {
   const verified = eventOrders().filter((o) => ['Aprobado', 'Entregado'].includes(o.status)); const sales = eventSales();
-  const online = verified.reduce((a, o) => a + o.amount, 0); const door = sales.filter((s) => s.channel === 'Puerta').reduce((a, s) => a + s.amount, 0); const bar = sales.filter((s) => s.channel === 'Barra').reduce((a, s) => a + s.amount, 0); const total = online + door + bar;
+  const online = verified.reduce((a, o) => a + o.amount, 0); const door = sales.filter((s) => s.channel === 'Puerta').reduce((a, s) => a + window.DianaBusiness.cashAmount(s), 0); const bar = sales.filter((s) => s.channel === 'Barra').reduce((a, s) => a + window.DianaBusiness.cashAmount(s), 0); const total = online + door + bar;
   return `${viewHeader('RESULTADOS DEL EVENTO', 'Reportes', 'Consulta ingresos, asistencia y métodos de pago. Exporta los datos en CSV.', `<button class="btn" data-action="export-report">Exportar CSV</button>`)}${kpis([['Ingresos totales', money(total), 'Suma de todos los canales'], ['Online', money(online), `${verified.length} compras verificadas`], ['Puerta', money(door), `${sales.filter((s) => s.channel === 'Puerta').length} ventas`], ['Barra', money(bar), `${sales.filter((s) => s.channel === 'Barra').length} órdenes`]])}<section class="grid"><article class="card"><div class="card-head"><div><h2>Detalle por canal</h2><p>Información registrada en la demo.</p></div></div><div class="report-bars">${[['Compras online', online], ['Venta en puerta', door], ['Barra', bar]].map(([label, value]) => `<div><span>${label}</span><div class="track"><i style="width:${Math.max(3, value / Math.max(1, total) * 100)}%"></i></div><b>${money(value)}</b></div>`).join('')}</div></article><aside><article class="card"><div class="card-head"><div><h2>Asistencia</h2><p>Manillas registradas en Puerta.</p></div></div><div class="credit"><small>INGRESARON</small><strong>${eventEntries().reduce((a, e) => a + e.bands, 0)}</strong><span class="muted">personas registradas</span></div></article></aside></section>`;
 }
 
@@ -131,6 +132,7 @@ function renderQr() {
 }
 
 function renderAdmin() {
+  if (['empresa', 'presupuesto', 'empleados', 'gastos', 'inventario'].includes(activeView)) return window.DianaBusinessPanel.render(activeView);
   const views = { resumen: renderAdminSummary, comprobantes: renderReceipts, eventos: renderEvents, 'entradas-mesas': renderAdmissions, inventario: renderInventoryAdmin, relacionadores: renderPromoters, usuarios: renderUsers, reportes: renderReports, qr: renderQr };
   return (views[activeView] || renderAdminSummary)();
 }
@@ -170,7 +172,7 @@ function renderDoor() {
 function cartTotal() { return cart.reduce((sum, item) => sum + item.price * item.quantity, 0); }
 
 function renderBarPos() {
-  const products = data.products.filter((product) => product.active && (catalogCategory === 'Todos' || product.category === catalogCategory));
+  const products = data.products.filter((product) => product.active && product.sellAtBar !== false && (catalogCategory === 'Todos' || product.category === catalogCategory));
   const availableTables = eventTables().filter((table) => ['Reservada', 'Ocupada'].includes(table.status));
   return `${viewHeader('PUNTO DE VENTA', 'Venta de Barra', 'Selecciona productos, cantidades y forma de pago. El inventario se descuenta al cobrar.')}<section class="grid"><div><article class="card"><div class="card-head"><div><h2>Productos</h2><p>Solo se muestran productos activos.</p></div><span class="badge ok">${products.length} disponibles</span></div><div class="tabs">${['Todos', 'Botellas', 'Cervezas', 'Shots', 'Otros'].map((category) => `<button class="tab ${category === catalogCategory ? 'active' : ''}" data-action="catalog-category" data-category="${category}">${category}</button>`).join('')}</div><div class="catalog">${products.map((product) => `<button class="product" data-action="cart-add" data-id="${product.id}" ${product.stock <= 0 ? 'disabled' : ''}><span>${escapeHtml(product.category)} · Stock ${product.stock}</span><b>${escapeHtml(product.name)}</b><strong>${money(product.price)}</strong></button>`).join('')}</div></article></div><aside><article class="card"><div class="card-head"><div><h2>Venta actual</h2><p>${cart.length ? `${cart.reduce((a, i) => a + i.quantity, 0)} productos` : 'Sin productos'}</p></div><button class="link-btn" data-action="cart-clear">Limpiar</button></div><div class="cart-list">${cart.length ? cart.map((item) => `<div class="cart-item"><div><b>${escapeHtml(item.name)}</b><small>${money(item.price)} c/u</small></div><div class="qty-control"><button data-action="cart-qty" data-delta="-1" data-id="${item.id}">−</button><span>${item.quantity}</span><button data-action="cart-qty" data-delta="1" data-id="${item.id}">＋</button></div><b>${money(item.price * item.quantity)}</b></div>`).join('') : '<span class="muted">Agrega productos desde el catálogo.</span>'}</div><div class="cart-total"><span>Total</span><strong>${money(cartTotal())}</strong></div><form id="barCheckoutForm" class="stack"><label>Método de pago<select name="payment"><option>Efectivo</option><option>Tarjeta</option><option>QR</option><option>Consumo de mesa</option></select></label><label>Mesa (si corresponde)<select name="table"><option value="">Seleccionar mesa</option>${availableTables.map((table) => `<option value="${table.code}">${table.code} · Saldo ${money(table.balance)}</option>`).join('')}</select></label><label>Diferencia si el saldo no alcanza<select name="differencePayment"><option>Efectivo</option><option>Tarjeta</option><option>QR</option></select></label><button class="btn full" type="submit">Cobrar venta</button></form></article></aside></section>`;
 }
@@ -307,7 +309,7 @@ document.addEventListener('click', (event) => {
   if (action === 'toggle-event') { store.update((next) => { const item = next.events.find((e) => e.id === button.dataset.id); if (item) item.status = item.status === 'Publicado' ? 'Borrador' : 'Publicado'; }); render(); toast('Estado del evento actualizado'); return; }
   if (action === 'new-product') return productModal();
   if (action === 'edit-product') return productModal(data.products.find((item) => item.id === button.dataset.id));
-  if (action === 'adjust-stock') { store.update((next) => { const item = next.products.find((p) => p.id === button.dataset.id); if (item) item.stock = Math.max(0, item.stock + Number(button.dataset.delta)); }); render(); toast('Stock actualizado'); return; }
+  if (action === 'adjust-stock') { try { store.update((next) => { window.DianaBusiness.adjustStock(next, { productId: button.dataset.id, quantity: 1, type: Number(button.dataset.delta) > 0 ? 'Entrada' : 'Ajuste de salida', reason: 'Ajuste rápido de barra', eventId: next.selectedEventId, date: eventNow().date }, cfg.name); }); render(); toast('Stock actualizado'); } catch (error) { toast(error.message); } return; }
   if (action === 'toggle-product') { store.update((next) => { const item = next.products.find((p) => p.id === button.dataset.id); if (item) item.active = !item.active; }); render(); toast('Estado del producto actualizado'); return; }
   if (action === 'new-promoter') return promoterModal();
   if (action === 'edit-promoter') return promoterModal(data.promoters.find((item) => item.id === button.dataset.id));
@@ -379,11 +381,15 @@ document.addEventListener('submit', (event) => {
   }
   if (form.id === 'barCheckoutForm') {
     if (!cart.length) return toast('Agrega al menos un producto'); const total = cartTotal(); if (fields.payment === 'Consumo de mesa' && !fields.table) return toast('Selecciona una mesa');
-    store.update((next) => { cart.forEach((item) => { const product = next.products.find((p) => p.id === item.id); if (product) product.stock = Math.max(0, product.stock - item.quantity); }); let paymentLabel = fields.payment; if (fields.payment === 'Consumo de mesa') { const table = next.tables.find((t) => t.eventId === next.selectedEventId && t.code === fields.table); if (table) { const fromBalance = Math.min(table.balance, total); table.balance -= fromBalance; if (fromBalance < total) paymentLabel = `Mesa + ${fields.differencePayment}`; } } next.sales.unshift({ id: store.makeId('VB'), eventId: next.selectedEventId, channel: 'Barra', detail: cart.map((item) => `${item.quantity} ${item.name}`).join(' + '), amount: total, payment: paymentLabel, table: fields.table || '', promoter: '', operator: cfg.name, time: todayTime() }); }); cart = []; activeView = 'historial'; render(); toast(`Venta cobrada por ${money(total)}`); return;
+    try { store.update((next) => { window.DianaBusiness.checkoutBar(next, cart, fields, cfg.name); }); cart = []; activeView = 'historial'; render(); toast(`Venta cobrada por ${money(total)}`); } catch (error) { toast(error.message); } return;
   }
 });
 
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeModal(); });
 document.addEventListener('click', (event) => { if (event.target.id === 'mobileMenu') document.querySelector('#sidebar')?.classList.toggle('open'); });
 
+if (role === 'administrador') window.DianaBusinessPanel.configure({
+  store, role, operator: cfg.name, modal: openModal, close: closeModal, refresh: render, toast, csv: downloadCsv,
+  navigate(view) { activeView = view; render(); }
+});
 render();

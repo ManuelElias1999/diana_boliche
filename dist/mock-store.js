@@ -117,6 +117,7 @@
   let memory = clone(initialData);
 
   function normalize(data) {
+    if (window.DianaBusiness) window.DianaBusiness.initialize(data);
     data.events.forEach((event) => {
       ['V1', 'V2', 'V3', 'V4', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'].forEach((code) => {
         const exists = data.tables.some((table) => table.eventId === event.id && table.code === code);
@@ -147,8 +148,11 @@
   }
 
   function save(data) {
-    memory = normalize(data);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
+    const normalized = normalize(data);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {
+      throw new Error('No se pudo guardar: el almacenamiento del navegador está lleno. Prueba con un comprobante más pequeño.');
+    }
+    memory = normalized;
     window.dispatchEvent(new CustomEvent('diana-store-change'));
     return memory;
   }
@@ -164,7 +168,7 @@
   }
 
   function makeId(prefix) {
-    return `${prefix}-${Date.now().toString().slice(-6)}`;
+    return `${prefix}-${window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
   }
 
   function selectedEvent(data = load()) {

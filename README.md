@@ -27,6 +27,26 @@ La demo guarda los cambios en `localStorage`: una compra creada desde la página
 - Usuarios, relacionadores, códigos, puntos y ventas atribuidas.
 - Reportes por evento y exportación CSV.
 - Configuración visual del QR de pago.
+- Gestión de empresa: resumen por noche, compromisos, pagos pendientes y registro de operaciones.
+- Presupuesto por evento y categoría, comparado con los gastos comprometidos y pagados.
+- Empleados, cargos, salarios de referencia mensuales o por noche, turnos y pagos parciales.
+- Sueldos mensuales únicos por empleado y período, registrados como gastos generales.
+- Inventario general (bebidas, manillas, insumos, limpieza y equipos), ubicación, costo promedio y alertas.
+- Compras con proveedor, gastos generales o por evento, cuentas por pagar y comprobantes locales.
+
+### Nuevas vistas administrativas
+
+En `/administrador/` están las secciones `#empresa`, `#presupuesto`, `#empleados`, `#gastos` y `#inventario`. El selector superior cambia la noche activa. Los gastos generales y sueldos mensuales no se duplican automáticamente en cada evento.
+
+Los comprobantes admiten PNG, JPG, WebP o PDF de hasta 1 MB y permanecen en el navegador. Esta demo no debe utilizarse con datos laborales reales: no tiene autenticación ni almacenamiento privado. Las cifras son registros operativos; no se calculan impuestos ni beneficios sociales. La caja excluye el consumo ya cubierto por el saldo de una mesa; solo suma cobros adicionales.
+
+Las compras incrementan stock y registran su obligación una sola vez. Pagar una compra pendiente no vuelve a incrementar existencias. El costo de inventario es un promedio ponderado; las ventas guardan el costo unitario del momento.
+
+### Verificación
+
+```bash
+node --test tests/business.test.cjs
+```
 
 La implementación productiva propuesta usa Next.js y Supabase, con autenticación por rol, almacenamiento privado de comprobantes, políticas RLS y registros de auditoría.
 
