@@ -64,3 +64,9 @@ python3 -m http.server 3000 --directory dist
 - [Propuesta detallada en Word](docs/Propuesta_Sistema_Digital_Diana.docx)
 - [Presentación para propietarios en PowerPoint](docs/Presentacion_Diana_Sistema_Digital.pptx)
 - [Presentación para propietarios en PDF](docs/Presentacion_Diana_Sistema_Digital.pdf)
+
+## Diseño del panel administrativo
+
+La administración utiliza una escala tipográfica uniforme (Inter con cifras tabulares), fondos grafito y rojo en las acciones principales. La navegación se agrupa por operación, empresa y configuración. El resumen muestra comprobantes pendientes, presupuesto, pagos, ventas e inventario según el evento seleccionado; no simula actividad en tiempo real. Los estilos están en `dist/panel-admin.css` y solo se cargan en `/administrador/`.
+
+El rediseño conserva los formularios y la persistencia local de la demo. La página pública y los paneles de puerta, barra y relacionadores conservan su diseño anterior.

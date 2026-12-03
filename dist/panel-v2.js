@@ -7,9 +7,9 @@ const roles = {
     label: 'Administrador', name: 'Valeria R.', initials: 'VR', title: 'Control total de la noche',
     nav: [
       ['resumen', 'Resumen'], ['comprobantes', 'Comprobantes'], ['eventos', 'Eventos y precios'],
-      ['entradas-mesas', 'Entradas y mesas'], ['empresa', 'Gestión de empresa'], ['presupuesto', 'Presupuesto por noche'],
-      ['empleados', 'Empleados y salarios'], ['gastos', 'Compras y gastos'], ['inventario', 'Inventario y costos'],
-      ['relacionadores', 'Relacionadores'], ['usuarios', 'Usuarios'], ['reportes', 'Reportes'], ['qr', 'Configuración QR']
+      ['entradas-mesas', 'Entradas y mesas'], ['empresa', 'Vista general'], ['presupuesto', 'Presupuesto por noche'],
+      ['empleados', 'Personal y salarios'], ['gastos', 'Compras y gastos'], ['inventario', 'Inventario'],
+      ['relacionadores', 'Relacionadores'], ['usuarios', 'Usuarios y permisos'], ['reportes', 'Reportes'], ['qr', 'QR de cobro']
     ]
   },
   puerta: {
@@ -55,8 +55,49 @@ function emptyState(title, text) {
   return `<div class="empty-state"><span>◇</span><h3>${title}</h3><p>${text}</p></div>`;
 }
 
+// Small, consistent line icons keep navigation legible without adding color noise.
+function navIcon(id) {
+  const paths = {
+    resumen: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+    comprobantes: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h4"/>',
+    eventos: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 11h18"/>',
+    'entradas-mesas': '<path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM15 7v3m0 4v5"/>',
+    empresa: '<path d="M4 21V7l8-4 8 4v14M2 21h20M8 9v2m8-2v2M8 15v2m8-2v2M11 21v-5h2v5"/>',
+    presupuesto: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h2m4 0h2M8 16h2m4 0h2"/>',
+    empleados: '<circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 4v3"/>',
+    gastos: '<path d="M3 7h18v13H3zM3 7V4h14v3M16 11h5v5h-5z"/>',
+    inventario: '<path d="m3 7 9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M7 5l10 4"/>',
+    relacionadores: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4M9 14l6 4"/>',
+    usuarios: '<path d="m12 3 8 4v6c0 4-8 8-8 8s-8-4-8-8V7zM8 12l3 3 5-6"/>',
+    reportes: '<path d="M4 3v18h17M8 17v-4m5 4V8m5 9V5"/>',
+    qr: '<path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 14v4h-3v3m-4-1v1h2"/>'
+  };
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[id] || paths.resumen}</svg>`;
+}
+
+function adminNavigation() {
+  const groups = [
+    ['Operación', ['resumen', 'comprobantes', 'eventos', 'entradas-mesas']],
+    ['Empresa', ['empresa', 'presupuesto', 'empleados', 'gastos', 'inventario']],
+    ['Configuración', ['relacionadores', 'reportes', 'usuarios', 'qr']]
+  ];
+  const labels = { resumen:'Resumen', comprobantes:'Comprobantes', eventos:'Eventos', 'entradas-mesas':'Entradas y mesas', empresa:'Vista general', presupuesto:'Presupuesto', empleados:'Personal y salarios', gastos:'Compras y gastos', inventario:'Inventario', relacionadores:'Relacionadores', reportes:'Reportes', usuarios:'Usuarios y permisos', qr:'QR de cobro' };
+  const pending = eventOrders().filter((o) => o.status === 'Pendiente').length;
+  return groups.map(([name, ids]) => `<div class="nav-group"><span class="nav-group-label">${name}</span>${ids.map((id) => `<button data-nav="${id}" class="${activeView === id ? 'active' : ''}" ${activeView === id ? 'aria-current="page"' : ''}>${navIcon(id)}<span>${labels[id]}</span>${id === 'comprobantes' && pending ? `<small class="nav-count">${pending}</small>` : ''}</button>`).join('')}</div>`).join('');
+}
+
 function shell(content) {
   const current = eventNow();
+  if (role === 'administrador') {
+    const label = cfg.nav.find(([id]) => id === activeView)?.[1] || 'Resumen';
+    return `<div class="shell admin-shell">
+      <button class="sidebar-scrim" id="sidebarScrim" aria-label="Cerrar navegación" hidden></button>
+      <aside class="sidebar" id="sidebar" aria-label="Navegación administrativa"><a class="logo" href="/"><b>diana</b><span>BY LOFT · COCHABAMBA</span></a><span class="workspace-label">Espacio de administración</span>
+        <nav class="nav" aria-label="Secciones">${adminNavigation()}</nav>
+        <div class="sidebar-foot"><a class="view-site" href="/">Ver página pública</a><div class="profile"><div class="avatar">${cfg.initials}</div><div><b>${cfg.name}</b><small>Administradora</small></div></div></div>
+      </aside><main class="main"><header class="topbar"><div class="breadcrumb"><button class="mobile-menu" id="mobileMenu" aria-label="Abrir navegación" aria-expanded="false">☰</button><span>Administración</span><span class="breadcrumb-divider" aria-hidden="true">/</span><strong>${escapeHtml(label)}</strong></div><div class="top-actions"><span class="demo-label">Demo · datos locales</span><label class="event-context"><span>Evento</span><select class="event-select" id="eventSelect" aria-label="Seleccionar evento">${data.events.map((e) => `<option value="${e.id}" ${e.id === current.id ? 'selected' : ''}>${escapeHtml(e.name)} · ${formatDate(e.date)}</option>`).join('')}</select></label><button class="icon-btn" data-action="refresh" aria-label="Actualizar datos">${'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 8a7 7 0 0 1 12-2l2 3M4 15l2 3a7 7 0 0 0 12-2"/></svg>'}</button></div></header><div class="view-stage">${content}</div><footer class="admin-footer"><span>Diana by Loft</span><span>Gestión por Skylos</span></footer></main>
+    </div><div class="toast" id="toast" role="status"></div><div id="modalRoot"></div>`;
+  }
   return `<div class="demo">DEMO INTERACTIVA · DATOS LOCALES</div><div class="shell">
     <aside class="sidebar" id="sidebar"><a class="logo" href="/"><b>diana</b><span>BY LOFT · CBB</span></a><div class="role-chip">${cfg.label}</div>
       <nav class="nav">${cfg.nav.map(([id, label]) => `<button data-nav="${id}" class="${id === activeView ? 'active' : ''}">${label}</button>`).join('')}</nav>
@@ -66,25 +107,38 @@ function shell(content) {
 }
 
 function viewHeader(kicker, title, description, action = '') {
-  return `<div class="view-header"><div><span>${kicker}</span><h2>${title}</h2><p>${description}</p></div>${action}</div>`;
+  return `<div class="view-header"><div><span>${kicker}</span><${role === 'administrador' ? 'h1' : 'h2'}>${title}</${role === 'administrador' ? 'h1' : 'h2'}><p>${description}</p></div>${action}</div>`;
 }
 
 function renderAdminSummary() {
+  return renderAdminOverview();
+}
+
+function renderAdminOverview() {
+  const current = eventNow();
+  const finances = window.DianaBusiness.summary(data, current.id);
   const orders = eventOrders();
-  const sales = eventSales();
-  const approvedOnline = orders.filter((order) => ['Aprobado', 'Entregado'].includes(order.status)).reduce((sum, order) => sum + order.amount, 0);
-  const salesTotal = sales.reduce((sum, sale) => sum + window.DianaBusiness.cashAmount(sale), 0);
-  const pending = orders.filter((order) => order.status === 'Pendiente');
-  const lowStock = data.products.filter((product) => product.stock <= product.minStock && product.active);
-  const entered = eventEntries().reduce((sum, entry) => sum + entry.bands, 0);
-  return `${kpis([
-    ['Venta registrada', money(approvedOnline + salesTotal), 'Entradas, mesas, puerta y barra'], ['Personas ingresadas', entered, 'Manillas entregadas'],
-    ['Por verificar', pending.length, 'Comprobantes pendientes', pending.length ? 'warn' : ''], ['Stock crítico', lowStock.length, 'Productos requieren atención', lowStock.length ? 'warn' : '']
-  ])}<section class="grid"><div><article class="card"><div class="card-head"><div><h2>Comprobantes pendientes</h2><p>Aprueba o rechaza antes de habilitar la entrega en Puerta.</p></div><button class="link-btn" data-nav="comprobantes">Ver todos</button></div>
-    ${pending.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Cliente</th><th>Compra</th><th>Monto</th><th>Código</th><th>Estado</th><th></th></tr></thead><tbody>${pending.slice(0, 5).map((order) => `<tr><td><b>${escapeHtml(order.customer)}</b></td><td>${escapeHtml(order.type)}${order.quantity > 1 ? ` × ${order.quantity}` : ''}</td><td>${money(order.amount)}</td><td class="muted">${escapeHtml(order.promoter || '—')}</td><td>${badge(order.status)}</td><td><button class="action primary" data-action="review-order" data-id="${order.id}">Revisar</button></td></tr>`).join('')}</tbody></table></div>` : emptyState('Todo al día', 'No hay comprobantes pendientes para este evento.')}</article>
-    <article class="card"><div class="card-head"><div><h2>Ventas por canal</h2><p>Comparación del evento seleccionado.</p></div><span class="badge ok">En vivo</span></div><div class="bar-chart">${[['Online', approvedOnline], ['Puerta', sales.filter((s) => s.channel === 'Puerta').reduce((a, s) => a + s.amount, 0)], ['Barra', sales.filter((s) => s.channel === 'Barra').reduce((a, s) => a + s.amount, 0)]].map(([label, value]) => `<div class="bar-col"><i style="height:${Math.max(12, Math.min(95, value / Math.max(1, approvedOnline + salesTotal) * 220))}%"></i><span>${label}<br>${money(value)}</span></div>`).join('')}</div></article></div>
-    <aside><article class="card"><div class="card-head"><div><h2>Evento activo</h2><p>Precios publicados para esta fecha.</p></div><button class="link-btn" data-action="edit-event" data-id="${eventNow().id}">Editar</button></div><div class="stack"><div class="order-line"><span>General</span><b>${money(eventNow().generalPrice)}</b></div><div class="order-line"><span>VIP</span><b>${money(eventNow().vipPrice)}</b></div><div class="order-line"><span>Mesa general</span><b>${money(eventNow().tableGeneralPrice)}</b></div><div class="order-line"><span>Mesa VIP</span><b>${money(eventNow().tableVipPrice)}</b></div></div></article>
-    <article class="card"><div class="card-head"><div><h2>Alertas de inventario</h2><p>Stock igual o menor al mínimo.</p></div></div><div class="stack">${lowStock.length ? lowStock.map((product) => `<div class="order-line"><span>${escapeHtml(product.name)}</span><b class="danger-text">${product.stock} u.</b></div>`).join('') : '<span class="muted">Sin alertas.</span>'}</div></article></aside></section>`;
+  const pending = orders.filter((o) => o.status === 'Pendiente');
+  const low = data.products.filter((p) => p.active && p.stock <= p.minStock);
+  const shifts = data.business.ledger.filter((r) => r.kind === 'salary' && r.eventId === current.id);
+  const channels = [
+    ['Página web', orders.filter((o) => ['Aprobado','Entregado'].includes(o.status)).reduce((s,o) => s+o.amount,0)],
+    ['Puerta', eventSales().filter((s) => s.channel === 'Puerta').reduce((a,s) => a+window.DianaBusiness.cashAmount(s),0)],
+    ['Barra', eventSales().filter((s) => s.channel === 'Barra').reduce((a,s) => a+window.DianaBusiness.cashAmount(s),0)]
+  ];
+  const pct = finances.planned ? Math.min(100, finances.committed / finances.planned * 100) : 0;
+  const people = eventEntries().reduce((a,e) => a+e.bands,0);
+  return `${viewHeader('OPERACIÓN', 'Resumen de la noche', `${escapeHtml(current.name)} · ${formatDate(current.date)} · ${current.time}`, `<button class="btn" data-business="expense">Registrar gasto</button>`)}
+    ${kpis([['Ingresos registrados',money(finances.revenue),'Entradas, mesas y cobros de barra'],['Personas ingresadas',people,'Manillas entregadas en puerta'],['Pagos por revisar',pending.length,'Comprobantes recibidos',pending.length?'warn':''],['Pendiente de pago',money(finances.pending),'Compromisos de esta noche']])}
+    <div class="overview-grid"><div class="overview-main">
+      <section class="card overview-pending"><div class="card-head"><div><h2>Comprobantes por revisar <span class="section-count">${pending.length}</span></h2><p>Confirma el pago para habilitar la entrega en puerta.</p></div><button class="link-btn" data-nav="comprobantes">Ver todos</button></div>
+      ${pending.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Cliente</th><th>Compra</th><th>Total</th><th>Estado</th><th></th></tr></thead><tbody>${pending.slice(0,4).map((o) => `<tr><td><b>${escapeHtml(o.customer)}</b><small>${escapeHtml(o.id)} · ${escapeHtml(o.createdAt)}</small></td><td>${escapeHtml(o.type)}${o.quantity>1?` × ${o.quantity}`:''}</td><td class="numeric">${money(o.amount)}</td><td>${badge(o.status)}</td><td><button class="action" data-action="review-order" data-id="${escapeHtml(o.id)}">Revisar</button></td></tr>`).join('')}</tbody></table></div>` : emptyState('Pagos al día','No hay comprobantes pendientes para esta fecha.')}</section>
+      <section class="card overview-budget"><div class="card-head"><div><h2>Presupuesto de la noche</h2><p>Gastos comprometidos frente al importe planificado.</p></div><button class="link-btn" data-nav="presupuesto">Ver presupuesto</button></div><div class="budget-amount"><strong>${money(finances.committed)}</strong><span>de ${money(finances.planned)} planificados</span>${finances.available<0?'<span class="badge bad">Fuera de presupuesto</span>':''}</div><div class="budget-track" role="progressbar" aria-label="Presupuesto comprometido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct}%"></i></div><div class="budget-ledger"><div><span>Pagado</span><b>${money(finances.paid)}</b></div><div><span>Por pagar</span><b>${money(finances.pending)}</b></div><div><span>${finances.available<0?'Exceso':'Disponible'}</span><b class="${finances.available<0?'danger-text':''}">${money(Math.abs(finances.available))}</b></div></div></section>
+      <section class="card overview-sales"><div class="card-head"><div><h2>Últimos movimientos de venta</h2><p>Operaciones registradas para el evento seleccionado.</p></div><button class="link-btn" data-nav="reportes">Ver reportes</button></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Detalle</th><th>Canal</th><th>Pago</th><th>Cobro</th></tr></thead><tbody>${eventSales().slice(0,5).map((s) => `<tr><td><b>${escapeHtml(s.detail)}</b><small>${escapeHtml(s.operator)} · ${escapeHtml(s.time)}</small></td><td>${escapeHtml(s.channel)}</td><td>${escapeHtml(s.payment)}</td><td class="numeric">${money(window.DianaBusiness.cashAmount(s))}</td></tr>`).join('') || '<tr><td colspan="4" class="business-empty">Todavía no hay ventas presenciales.</td></tr>'}</tbody></table></div></section>
+    </div><aside class="overview-aside"><section class="card attention-list"><div class="card-head"><h2>Necesita atención</h2></div><button data-nav="comprobantes"><div><b>Comprobantes</b><span>${pending.length} por verificar</span></div><span class="attention-count">${pending.length}</span></button><button data-nav="inventario"><div><b>Reposición de stock</b><span>${low.length} artículos en el mínimo</span></div><span class="attention-count">${low.length}</span></button><button data-nav="empleados"><div><b>Pagos al personal</b><span>${shifts.filter((r) => r.paidAmount<r.amount).length} turnos pendientes de pago</span></div><span class="attention-count">${shifts.filter((r) => r.paidAmount<r.amount).length}</span></button></section>
+      <section class="card income-channels"><div class="card-head"><h2>Origen de los ingresos</h2></div><div class="channel-rows">${channels.map(([name,value],i) => `<div class="channel-row"><div><span>${name}</span><b>${money(value)}</b></div><div class="channel-track"><i class="channel-${i}" style="width:${finances.revenue?value/finances.revenue*100:0}%"></i></div></div>`).join('')}</div><p class="section-note">El consumo incluido en una mesa no se cuenta como un nuevo cobro.</p></section>
+      <section class="card night-team"><div class="card-head"><h2>Personal de la noche</h2><button class="link-btn" data-nav="empleados">Gestionar</button></div>${shifts.length?shifts.slice(0,4).map((r) => {const employee=data.business.employees.find((e) => e.id===r.employeeId);return `<div class="team-row"><span class="team-avatar">${escapeHtml((employee?.name || 'Personal').split(' ').map((n) => n[0]).slice(0,2).join(''))}</span><div><b>${escapeHtml(employee?.name || 'Personal')}</b><small>${escapeHtml(employee?.position || 'Turno asignado')}</small></div></div>`;}).join(''):'<p class="section-note">Asigna los turnos para esta noche desde Personal y salarios.</p>'}</section>
+    </aside></div>`;
 }
 
 function renderReceipts() {
@@ -386,7 +440,20 @@ document.addEventListener('submit', (event) => {
 });
 
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeModal(); });
-document.addEventListener('click', (event) => { if (event.target.id === 'mobileMenu') document.querySelector('#sidebar')?.classList.toggle('open'); });
+function toggleSidebar(open) {
+  const sidebar = document.querySelector('#sidebar');
+  if (!sidebar) return;
+  const visible = open ?? !sidebar.classList.contains('open');
+  sidebar.classList.toggle('open', visible);
+  const scrim = document.querySelector('#sidebarScrim');
+  if (scrim) scrim.hidden = !visible;
+  document.querySelector('#mobileMenu')?.setAttribute('aria-expanded', String(visible));
+}
+document.addEventListener('click', (event) => {
+  if (event.target.closest('#mobileMenu')) toggleSidebar();
+  if (event.target.closest('#sidebarScrim')) toggleSidebar(false);
+});
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') toggleSidebar(false); });
 
 if (role === 'administrador') window.DianaBusinessPanel.configure({
   store, role, operator: cfg.name, modal: openModal, close: closeModal, refresh: render, toast, csv: downloadCsv,
