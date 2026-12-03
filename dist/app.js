@@ -1,7 +1,10 @@
 const $=(s,p=document)=>p.querySelector(s), $$=(s,p=document)=>[...p.querySelectorAll(s)];
-const state={kind:'ticket',type:'Entrada VIP',price:150,quantity:1,table:null,date:'',tableDate:'2026-11-28'};
+const state={kind:'ticket',type:'Entrada VIP',price:150,quantity:1,table:null,date:'',tableDate:'',ticketDate:''};
 const demoStore=window.DianaStore;
 let customerDraft={};
+let checkoutTrigger;
+let tableDraft=null;
+const escapePublic=(value="")=>String(value).replace(/[&<>"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","\'":"&#39;"}[c]));
 const tableAvailability={
   '2026-11-28':['V2','G2','G5'],
   '2026-12-04':['V1','V4','G1','G4','G8'],
@@ -12,24 +15,43 @@ const header=$('#siteHeader');
 const nav=$('#mainNav');
 const menuToggle=$('#menuToggle');
 const emailField=$('#customerForm input[name="email"]')?.closest('label');
-if(emailField){emailField.insertAdjacentHTML('afterend','<label>Código de relacionador <small>(opcional)</small><input type="text" name="promoter" id="promoterCode" placeholder="Ej. ANDRES24"></label>');const code=new URLSearchParams(location.search).get('relacionador');if(code)$('#promoterCode').value=code.toUpperCase()}
+if(emailField){emailField.insertAdjacentHTML('afterend','<label><span>Código de relacionador <small>(opcional)</small></span><input type="text" name="promoter" id="promoterCode" placeholder="Ej. ANDRES24"></label>');const code=new URLSearchParams(location.search).get('relacionador');if(code)$('#promoterCode').value=code.toUpperCase()}
 function publicDateParts(value){const date=new Date(`${value}T12:00:00`);return{day:String(date.getDate()).padStart(2,'0'),month:date.toLocaleDateString('es-BO',{month:'short'}).replace('.','').toUpperCase(),weekday:date.toLocaleDateString('es-BO',{weekday:'short'}).replace('.','').toUpperCase()}}
 function syncPublicEvents(){
-  const data=demoStore?.load();const events=(data?.events||[]).filter(event=>event.status==='Publicado');if(!events.length)return;
-  const first=events[0],parts=publicDateParts(first.date),rest=events.slice(1);
+  const data=demoStore?.load();
+  const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/La_Paz'});
+  const events=(data?.events||[]).filter(event=>event.status==='Publicado'&&event.date>=today).sort((a,b)=>a.date.localeCompare(b.date));
+  const first=events[0];
   const grid=$('.event-grid');
-  if(grid)grid.innerHTML=`<article class="event-card featured-event reveal"><img src="assets/diana-dj-event.webp" alt="Evento ${first.name}"><div class="event-shade"></div><div class="date-badge"><strong>${parts.day}</strong><span>${parts.month}<br>${parts.weekday}</span></div><div class="event-info"><span>PRÓXIMA FECHA · ${first.time}</span><h3>${first.name}</h3><p>DJ SET · +18 · DIANA BY LOFT</p><button class="button button-red event-date-button" data-event-date="${first.date}" data-scroll="#entradas">Entradas para esta fecha</button></div></article><div class="event-stack">${rest.map((event,index)=>{const p=publicDateParts(event.date);return`<article class="event-card compact-event reveal delay-${Math.min(index+1,2)}"><div class="compact-art ${index%2?'logo-night':'red-waves'}">${index%2?'<img src="assets/diana-logo.png" alt="">':''}</div><div class="date-badge"><strong>${p.day}</strong><span>${p.month}<br>${p.weekday}</span></div><div class="event-info"><span>${event.time}</span><h3>${event.name}</h3><p>FECHA PUBLICADA</p><button class="event-link event-date-button" data-event-date="${event.date}" data-scroll="#entradas">Elegir esta fecha</button></div></article>`}).join('')}</div>`;
-  const select=$('#eventDate');if(select)select.innerHTML='<option value="">Selecciona viernes o sábado</option>'+events.map(event=>`<option value="${event.date}">${formatEventDate(event.date)}</option>`).join('');
-  const picker=$('.table-date-picker');if(picker)picker.innerHTML=events.map((event,index)=>{const p=publicDateParts(event.date);return`<button class="table-date ${index===0?'active':''}" data-table-date="${event.date}"><span>${p.weekday}</span><b>${p.day} ${p.month}</b></button>`}).join('');
-  state.tableDate=events[0].date;
+  if(grid)grid.innerHTML=events.length?events.map(event=>{
+    const p=publicDateParts(event.date);
+    return `<article class="event-row"><div class="event-date"><strong>${p.day}</strong><span>${p.month}<br>${p.weekday}</span></div><div class="event-title"><h3>${escapePublic(event.name)}</h3><p>${escapePublic(event.time)} · General y VIP · Mayores de 18 años</p></div><button class="button button-outline event-date-button" data-event-date="${escapePublic(event.date)}" data-scroll="#entradas">Elegir fecha</button></article>`;
+  }).join(''):'<p class="demo-note">Pronto anunciaremos nuevas fechas. Sigue a Diana en Instagram.</p>';
+  $('#nextEventName').textContent=first?.name||'Nuevas fechas pronto';
+  $('#nextEventDate').textContent=first?formatEventDate(first.date):'Consulta nuestros canales oficiales.';
+  const select=$('#eventDate');if(select)select.innerHTML='<option value="">Selecciona una fecha</option>'+events.map(event=>`<option value="${escapePublic(event.date)}">${escapePublic(formatEventDate(event.date))}</option>`).join('');
+  const dateButtons=(prefix)=>events.map((event,index)=>{const p=publicDateParts(event.date);return `<button type="button" class="${prefix}-date ${index===0?'active':''}" data-${prefix}-date="${escapePublic(event.date)}" aria-pressed="${index===0}"><span>${p.weekday}</span><b>${p.day} ${p.month}</b></button>`}).join('');
+  $('.table-date-picker').innerHTML=dateButtons('table');
+  $('.ticket-date-picker').innerHTML=dateButtons('ticket');
+  state.tableDate=first?.date||'';
+  state.ticketDate=first?.date||'';
+  state.date=state.ticketDate;
+  $$('.choose-ticket').forEach(button=>{button.disabled=!first; if(!first)button.textContent='Sin fechas disponibles';});
 }
 syncPublicEvents();
 addEventListener('scroll',()=>header?.classList.toggle('scrolled',scrollY>36),{passive:true});
-menuToggle?.addEventListener('click',()=>{const open=nav.classList.toggle('open');menuToggle.setAttribute('aria-expanded',String(open))});
-$$('#mainNav a').forEach(link=>link.addEventListener('click',()=>{nav.classList.remove('open');menuToggle?.setAttribute('aria-expanded','false')}));
+menuToggle?.addEventListener('click',()=>{const open=nav.classList.toggle('open');menuToggle.setAttribute('aria-expanded',String(open));menuToggle.setAttribute('aria-label',open?'Cerrar menú':'Abrir menú')});
+$$('#mainNav a').forEach(link=>link.addEventListener('click',()=>{nav.classList.remove('open');menuToggle?.setAttribute('aria-expanded','false');menuToggle?.setAttribute('aria-label','Abrir menú')}));
 
 $$('[data-scroll]').forEach(btn=>btn.addEventListener('click',()=>$(btn.dataset.scroll)?.scrollIntoView({behavior:'smooth'})));
-$$('.event-date-button').forEach(btn=>btn.addEventListener('click',()=>{state.date=btn.dataset.eventDate||'';applyEventPricing(state.date)}));
+function selectTicketDate(date){
+  state.ticketDate=date;
+  state.date=date;
+  $$('.ticket-date').forEach(button=>{const active=button.dataset.ticketDate===date;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
+  applyEventPricing(date,'ticket');
+}
+$$('.event-date-button').forEach(btn=>btn.addEventListener('click',()=>selectTicketDate(btn.dataset.eventDate||'')));
+$$('.ticket-date').forEach(btn=>btn.addEventListener('click',()=>selectTicketDate(btn.dataset.ticketDate||'')));
 
 const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');observer.unobserve(e.target)}}),{threshold:.13});
 $$('.reveal').forEach(el=>observer.observe(el));
@@ -38,7 +60,9 @@ const panel=$('#reservationPanel');
 function clearTableSelection(){
   $$('.table').forEach(t=>t.classList.remove('is-selected'));
   state.table=null;
-  $('.empty-selection',panel).hidden=false;
+  tableDraft=null;
+  $('.empty-selection',panel).hidden=true;
+  panel.hidden=true;
   $('.active-selection',panel).hidden=true;
 }
 function renderTableAvailability(){
@@ -47,23 +71,24 @@ function renderTableAvailability(){
   const stored=data&&event?data.tables.filter(t=>t.eventId===event.id&&t.status!=='Disponible').map(t=>t.code):null;
   const occupied=stored||tableAvailability[state.tableDate]||[];
   $$('.table').forEach(table=>{
-    const unavailable=occupied.includes(table.dataset.table);
+    const unavailable=!event||occupied.includes(table.dataset.table);
     table.classList.toggle('occupied',unavailable);
     table.disabled=unavailable;
     table.setAttribute('aria-label',`${table.dataset.table} · ${unavailable?'No disponible':'Disponible'}`);
   });
-  $('#mapDateLabel').textContent=formatEventDate(state.tableDate).replace(' · 22:00','').toUpperCase();
+  $('#mapDateLabel').textContent=state.tableDate?formatEventDate(state.tableDate).split(' · ')[0]:'SIN FECHAS DISPONIBLES';
 }
-function applyEventPricing(date){
+function applyEventPricing(date,scope="both"){
   const data=demoStore?.load();
   const event=demoStore?.eventByDate(date,data);
   if(!event)return;
-  $$('.ticket-card').forEach(card=>{
+  if(scope!=='table') $$('.ticket-card').forEach(card=>{
     const vip=card.dataset.type.includes('VIP');
     const price=vip?event.vipPrice:event.generalPrice;
     card.dataset.price=String(price);
     const label=$('.ticket-bottom strong',card);if(label)label.textContent=formatBs(price);
   });
+  if(scope==='ticket')return;
   $$('.table').forEach(table=>{
     const vip=table.dataset.zone==='VIP';
     table.dataset.price=String(vip?event.tableVipPrice:event.tableGeneralPrice);
@@ -76,8 +101,8 @@ function applyEventPricing(date){
 $$('.table-date').forEach(btn=>btn.addEventListener('click',()=>{
   state.tableDate=btn.dataset.tableDate;
   state.date=state.tableDate;
-  applyEventPricing(state.tableDate);
-  $$('.table-date').forEach(dateBtn=>dateBtn.classList.toggle('active',dateBtn===btn));
+  applyEventPricing(state.tableDate,'table');
+  $$('.table-date').forEach(dateBtn=>{const active=dateBtn===btn;dateBtn.classList.toggle('active',active);dateBtn.setAttribute('aria-pressed',String(active));});
   clearTableSelection();
   renderTableAvailability();
 }));
@@ -86,38 +111,42 @@ $$('.table').forEach(table=>table.addEventListener('click',()=>{
   $$('.table').forEach(t=>t.classList.remove('is-selected'));
   table.classList.add('is-selected');
   state.kind='table'; state.date=state.tableDate; state.table=table.dataset.table; state.type=`Mesa ${table.dataset.table} · ${table.dataset.zone}`; state.price=Number(table.dataset.price); state.quantity=1;
+  tableDraft={kind:'table',type:state.type,table:state.table,price:state.price,quantity:1,date:state.date};
   $('#selectedTable').textContent=table.dataset.table;
   $('#selectedZone').textContent=table.dataset.zone.toUpperCase();
   $('#selectedPrice').textContent=`Bs ${Number(table.dataset.price).toLocaleString('es-BO')}`;
   $('#selectedBands').textContent=table.dataset.bands;
-  $('#selectedDate').textContent=formatEventDate(state.tableDate).replace(' · 22:00','');
-  $('.empty-selection',panel).hidden=true; $('.active-selection',panel).hidden=false;
+  $('#selectedDate').textContent=formatEventDate(state.tableDate).split(' · ')[0];
+  panel.hidden=false; $('.empty-selection',panel).hidden=true; $('.active-selection',panel).hidden=false;
   if(innerWidth<900) panel.scrollIntoView({behavior:'smooth',block:'center'});
 }));
 
 $$('.choose-ticket').forEach(btn=>btn.addEventListener('click',()=>{
-  const card=btn.closest('.ticket-card'); state.kind='ticket'; state.type=card.dataset.type; state.price=Number(card.dataset.price); state.quantity=1; state.table=null; openCheckout();
+  const card=btn.closest('.ticket-card'); state.kind='ticket'; state.type=card.dataset.type; state.price=Number(card.dataset.price); state.quantity=1; state.table=null; state.date=state.ticketDate; openCheckout();
 }));
-$('#reserveButton').addEventListener('click',openCheckout);
+$('#reserveButton').addEventListener('click',()=>{if(!tableDraft)return;Object.assign(state,tableDraft);openCheckout();});
 
 const modal=$('#checkoutModal');
 function openCheckout(){
+  checkoutTrigger=document.activeElement;
   $('#orderType').textContent=state.type; $('#orderPrice').textContent=formatBs(state.price);
   $('#quantityRow').style.display=state.kind==='ticket'?'block':'none';
-  if(state.kind==='table') $('#quantityRow select').value='1';
+  $('#quantityRow select').value='1';
   $('#eventDate').value=state.date;
   $('#eventDate').disabled=state.kind==='table';
   $('.event-date-field').classList.toggle('date-locked',state.kind==='table');
   updateDateLabels(state.date);
   showStep(1); modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden'; setTimeout(()=>$('input',modal)?.focus(),100);
 }
-function closeCheckout(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.style.overflow='';$('#customerForm').reset();resetUpload()}
+function closeCheckout(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.style.overflow='';$('#customerForm').reset();resetUpload();checkoutTrigger?.focus()}
 $$('[data-close]').forEach(el=>el.addEventListener('click',closeCheckout));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('open'))closeCheckout()});
 function showStep(num){
   $$('.checkout-step').forEach(s=>s.classList.toggle('active',Number(s.dataset.step)===num));
   $$('.checkout-progress span').forEach((s,i)=>s.classList.toggle('active',i<num));
   $('.modal-dialog').scrollTop=0;
+  const title=$(`.checkout-step[data-step="${num}"] h2`);
+  if(title){title.id=num===1?'modalTitle':`checkoutTitle${num}`;title.tabIndex=-1;modal.setAttribute('aria-labelledby',title.id);if(modal.classList.contains('open'))title.focus();}
 }
 function formatBs(value){return `Bs ${Number(value).toLocaleString('es-BO')}`}
 function formatEventDate(value){
@@ -132,9 +161,20 @@ function updateDateLabels(value){
   $('#paymentDate').textContent=label.toUpperCase();
   $('#confirmationDate').textContent=label.toUpperCase();
 }
-$('#eventDate').addEventListener('change',e=>{state.date=e.target.value;updateDateLabels(state.date)});
+function updateCheckoutQuote(){
+  if(state.kind==='ticket'){
+    state.date=$('#eventDate').value;
+    const event=demoStore?.eventByDate(state.date,demoStore?.load());
+    if(event){state.price=state.type.includes('VIP')?event.vipPrice:event.generalPrice;selectTicketDate(state.date);}
+    state.quantity=Number($('#quantityRow select').value)||1;
+  }
+  $('#orderPrice').textContent=formatBs(state.price*state.quantity);
+  updateDateLabels(state.date);
+}
+$('#eventDate').addEventListener('change',updateCheckoutQuote);
+$('#quantityRow select').addEventListener('change',updateCheckoutQuote);
 $('#customerForm').addEventListener('submit',e=>{
-  e.preventDefault(); const data=new FormData(e.target); if(state.kind==='ticket')state.date=String(data.get('eventDate')||''); state.quantity=state.kind==='ticket'?Number(data.get('quantity')):1; applyEventPricing(state.date); if(state.kind==='ticket'){const card=$$('.ticket-card').find(c=>c.dataset.type===state.type);if(card)state.price=Number(card.dataset.price)} const total=state.price*state.quantity;
+  e.preventDefault(); const data=new FormData(e.target); if(state.kind==='ticket')state.date=String(data.get('eventDate')||''); state.quantity=state.kind==='ticket'?Number(data.get('quantity')):1; if(state.kind==='ticket'){selectTicketDate(state.date);const card=$$('.ticket-card').find(c=>c.dataset.type===state.type);if(card)state.price=Number(card.dataset.price)} const total=state.price*state.quantity;
   customerDraft={name:String(data.get('name')||''),phone:String(data.get('phone')||''),email:String(data.get('email')||''),promoter:String(data.get('promoter')||'').trim().toUpperCase()};
   updateDateLabels(state.date); $('#paymentTotal').textContent=formatBs(total); createFakeQr(`${state.type}-${state.date}-${total}`); showStep(2);
 });
@@ -164,6 +204,7 @@ $('#confirmButton').addEventListener('click',()=>{
   }
   $('.confirmation-code strong').textContent=`#${requestId}`;
   renderTableAvailability();
+  if(state.kind==='table')clearTableSelection();
   showStep(4);
 });
 
@@ -186,5 +227,21 @@ const legalCopy={
   cookies:{title:'Política de cookies',body:'<p>Esta versión demostrativa no utiliza cookies publicitarias ni herramientas de seguimiento. En una versión comercial, cualquier tecnología necesaria para seguridad, preferencias o medición se informará y gestionará conforme a la normativa aplicable.</p>'}
 };
 const legalModal=$('#legalModal');
-$$('.legal-link').forEach(btn=>btn.addEventListener('click',()=>{const copy=legalCopy[btn.dataset.legal];if(!copy)return;$('#legalTitle').textContent=copy.title;$('#legalContent').innerHTML=copy.body;legalModal.classList.add('open');legalModal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden'}));
-$$('[data-legal-close]').forEach(el=>el.addEventListener('click',()=>{legalModal.classList.remove('open');legalModal.setAttribute('aria-hidden','true');document.body.style.overflow=''}));
+let legalTrigger;
+$$('.legal-link').forEach(btn=>btn.addEventListener('click',()=>{const copy=legalCopy[btn.dataset.legal];if(!copy)return;legalTrigger=document.activeElement;$('#legalTitle').textContent=copy.title;$('#legalContent').innerHTML=copy.body;legalModal.classList.add('open');legalModal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';$('.modal-close',legalModal).focus()}));
+$$('[data-legal-close]').forEach(el=>el.addEventListener('click',()=>{legalModal.classList.remove('open');legalModal.setAttribute('aria-hidden','true');document.body.style.overflow='';legalTrigger?.focus()}));
+
+// Keep keyboard navigation within the open purchase or legal dialog.
+document.addEventListener('keydown',event=>{
+  const activeModal=$('.modal.open');
+  if(!activeModal)return;
+  if(event.key==='Escape'&&activeModal===legalModal){
+    activeModal.classList.remove('open');activeModal.setAttribute('aria-hidden','true');document.body.style.overflow='';legalTrigger?.focus();
+  }
+  if(event.key!=='Tab')return;
+  const controls=$$('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),[tabindex="0"]',activeModal).filter(element=>element.getClientRects().length);
+  const first=controls[0],last=controls[controls.length-1];
+  if(!first)return;
+  if(event.shiftKey&&(document.activeElement===first||!controls.includes(document.activeElement))){event.preventDefault();last.focus();}
+  else if(!event.shiftKey&&(document.activeElement===last||!controls.includes(document.activeElement))){event.preventDefault();first.focus();}
+});
